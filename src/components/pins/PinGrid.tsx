@@ -1,13 +1,9 @@
-// src/components/pins/PinGrid.tsx
-// The masonry grid that displays all pin cards.
-// Handles filtering by search query and board selection.
-// Uses CSS columns for the masonry effect (no JS lib needed).
-
 "use client";
 
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { PLACEHOLDER_PINS } from "@/data/placeholder";
+import { usePins } from "@/lib/hooks";
 import PinCard from "./PinCard";
 import type { Pin } from "@/types";
 import { ImageIcon, SearchX } from "lucide-react";
@@ -15,9 +11,9 @@ import { ImageIcon, SearchX } from "lucide-react";
 interface PinGridProps {
   activeBoardId: string | null;
   searchQuery: string;
+  useRealData?: boolean;
 }
 
-// ── Empty state component ─────────────────────────────────────
 function EmptyState({ isSearch }: { isSearch: boolean }) {
   return (
     <div className="flex flex-col items-center justify-center py-24 text-center animate-fade-up">
@@ -34,13 +30,12 @@ function EmptyState({ isSearch }: { isSearch: boolean }) {
       <p className="text-sm font-sans text-parchment-300/30 max-w-xs leading-relaxed">
         {isSearch
           ? "Try a different search term or browse a different board."
-          : "Connect your Pinterest account to start syncing pins in Phase 2."}
+          : "Click Sync Pinterest to load your real pins!"}
       </p>
     </div>
   );
 }
 
-// ── Skeleton loading card ─────────────────────────────────────
 function PinSkeleton({ height }: { height: number }) {
   return (
     <div className="masonry-item">
@@ -53,7 +48,6 @@ function PinSkeleton({ height }: { height: number }) {
 }
 
 export function PinGridSkeleton() {
-  // Varied heights to mimic real masonry
   const heights = [320, 220, 280, 360, 240, 300, 200, 340, 260, 310, 230, 290];
   return (
     <div className="masonry-grid">
@@ -64,18 +58,18 @@ export function PinGridSkeleton() {
   );
 }
 
-// ── Main PinGrid ──────────────────────────────────────────────
-export default function PinGrid({ activeBoardId, searchQuery }: PinGridProps) {
-  // Filter pins based on active board and search query
-  const filteredPins = useMemo<Pin[]>(() => {
-    let pins = PLACEHOLDER_PINS;
+export default function PinGrid({ activeBoardId, searchQuery, useRealData }: PinGridProps) {
+  const { pins: realPins, loading } = usePins(useRealData ? activeBoardId : null);
 
-    // Filter by board
-    if (activeBoardId) {
+  const sourcePins = useRealData ? realPins : PLACEHOLDER_PINS;
+
+  const filteredPins = useMemo<Pin[]>(() => {
+    let pins = sourcePins;
+
+    if (!useRealData && activeBoardId) {
       pins = pins.filter((p) => p.boardId === activeBoardId);
     }
 
-    // Filter by search query (title, description, tags, board name)
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       pins = pins.filter(
@@ -88,7 +82,11 @@ export default function PinGrid({ activeBoardId, searchQuery }: PinGridProps) {
     }
 
     return pins;
-  }, [activeBoardId, searchQuery]);
+  }, [sourcePins, activeBoardId, searchQuery, useRealData]);
+
+  if (loading && useRealData) {
+    return <PinGridSkeleton />;
+  }
 
   if (filteredPins.length === 0) {
     return <EmptyState isSearch={!!searchQuery.trim()} />;
@@ -96,20 +94,14 @@ export default function PinGrid({ activeBoardId, searchQuery }: PinGridProps) {
 
   return (
     <div>
-      {/* Result count */}
       <p className="text-xs font-mono text-parchment-300/30 mb-4">
-        {filteredPins.length === PLACEHOLDER_PINS.length
-          ? `${filteredPins.length} pins`
-          : `${filteredPins.length} of ${PLACEHOLDER_PINS.length} pins`}
+        {filteredPins.length} pins
         {searchQuery && (
           <span className="text-ink-400/60">
-            {" "}
-            matching &ldquo;{searchQuery}&rdquo;
+            {" "}matching &ldquo;{searchQuery}&rdquo;
           </span>
         )}
       </p>
-
-      {/* Masonry grid — CSS columns approach */}
       <div className="masonry-grid">
         {filteredPins.map((pin, i) => (
           <PinCard

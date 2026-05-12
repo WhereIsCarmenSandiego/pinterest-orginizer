@@ -1,11 +1,7 @@
-// src/app/page.tsx
-// The main dashboard page.
-// This is the entry point for the app — it composes all layout and feature components.
-// All state (active board, search query) lives here and is passed down as props.
-
 "use client";
 
 import { useState } from "react";
+import { useSession } from "next-auth/react";
 import Sidebar from "@/components/layout/Sidebar";
 import Navbar from "@/components/layout/Navbar";
 import StatsRow from "@/components/ui/StatsRow";
@@ -13,19 +9,24 @@ import BoardFilterChips from "@/components/ui/BoardFilterChips";
 import SectionHeader from "@/components/ui/SectionHeader";
 import Phase2Banner from "@/components/ui/Phase2Banner";
 import PinGrid from "@/components/pins/PinGrid";
+import LoginButton from "@/components/ui/LoginButton";
+import SyncButton from "@/components/ui/SyncButton";
 import { PLACEHOLDER_BOARDS } from "@/data/placeholder";
+import { useBoards } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
 import { SlidersHorizontal } from "lucide-react";
 
 export default function DashboardPage() {
-  // ── State ──────────────────────────────────────────────────
+  const { data: session } = useSession();
   const [activeBoardId, setActiveBoardId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  // ── Derived values ─────────────────────────────────────────
+  const { boards: realBoards } = useBoards();
+  const boards = session && realBoards.length > 0 ? realBoards : PLACEHOLDER_BOARDS;
+
   const activeBoard = activeBoardId
-    ? PLACEHOLDER_BOARDS.find((b) => b.id === activeBoardId)
+    ? boards.find((b) => b.id === activeBoardId)
     : null;
 
   const pageTitle = activeBoard ? activeBoard.name : "All Pins";
@@ -33,29 +34,24 @@ export default function DashboardPage() {
     ? activeBoard.description ?? `${activeBoard.pinCount} pins`
     : "Your complete visual archive across all boards";
 
-  // ── Handlers ───────────────────────────────────────────────
   const handleBoardSelect = (boardId: string | null) => {
     setActiveBoardId(boardId);
-    setIsMobileMenuOpen(false); // close mobile menu when a board is selected
+    setIsMobileMenuOpen(false);
   };
 
   return (
     <div className="flex min-h-screen bg-bg-primary">
-      {/* ── Desktop Sidebar ── */}
       <Sidebar
         activeBoardId={activeBoardId ?? undefined}
         onBoardSelect={handleBoardSelect}
       />
 
-      {/* ── Mobile Sidebar Overlay ── */}
       {isMobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          {/* Backdrop */}
           <div
             className="absolute inset-0 bg-bg-primary/70 backdrop-blur-sm"
             onClick={() => setIsMobileMenuOpen(false)}
           />
-          {/* Slide-in sidebar */}
           <div className="relative z-10 w-72 animate-fade-in">
             <Sidebar
               activeBoardId={activeBoardId ?? undefined}
@@ -65,9 +61,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* ── Main content area ── */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Top Navbar */}
         <Navbar
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -75,14 +69,42 @@ export default function DashboardPage() {
           isMobileMenuOpen={isMobileMenuOpen}
         />
 
-        {/* Main scrollable content */}
         <main className="flex-1 overflow-y-auto">
           <div className="max-w-screen-2xl mx-auto px-4 lg:px-6 py-6 space-y-6">
 
-            {/* ── Phase 2 banner ── */}
-            <Phase2Banner />
+            {/* Login banner if not connected */}
+            {!session ? (
+              <div className={cn(
+                "flex items-center justify-between gap-4 p-5 rounded-xl",
+                "bg-rust-600/10 border border-rust-600/20"
+              )}>
+                <div>
+                  <p className="text-sm font-sans font-medium text-parchment-200">
+                    Connect your Pinterest account
+                  </p>
+                  <p className="text-xs font-sans text-parchment-300/40 mt-0.5">
+                    You are viewing placeholder data. Connect Pinterest to see your real pins.
+                  </p>
+                </div>
+                <LoginButton />
+              </div>
+            ) : (
+              <div className={cn(
+                "flex items-center justify-between gap-4 p-4 rounded-xl",
+                "bg-green-900/20 border border-green-800/25"
+              )}>
+                <p className="text-sm font-sans text-parchment-200">
+                  ✓ Connected as <span className="font-medium">{session.user?.name}</span>
+                </p>
+                <div className="flex items-center gap-2">
+                  <SyncButton />
+                  <LoginButton />
+                </div>
+              </div>
+            )}
 
-            {/* ── Stats row ── */}
+            {!session && <Phase2Banner />}
+
             <section>
               <SectionHeader
                 title="Overview"
@@ -92,18 +114,14 @@ export default function DashboardPage() {
               <StatsRow />
             </section>
 
-            {/* ── Divider ── */}
             <div className="border-t border-bg-border" />
 
-            {/* ── Pin grid section ── */}
             <section>
-              {/* Header row */}
               <div className="flex items-start sm:items-center justify-between gap-4 mb-4 flex-wrap">
                 <SectionHeader
                   title={pageTitle}
                   subtitle={pageSubtitle}
                 />
-                {/* Sort / filter button — placeholder for Phase 2 */}
                 <button
                   className={cn(
                     "flex items-center gap-2 px-3 py-2 rounded-lg",
@@ -119,7 +137,6 @@ export default function DashboardPage() {
                 </button>
               </div>
 
-              {/* Board filter chips */}
               <div className="mb-5">
                 <BoardFilterChips
                   activeBoardId={activeBoardId}
@@ -127,14 +144,13 @@ export default function DashboardPage() {
                 />
               </div>
 
-              {/* Pin masonry grid */}
               <PinGrid
                 activeBoardId={activeBoardId}
                 searchQuery={searchQuery}
+                useRealData={!!session}
               />
             </section>
 
-            {/* ── Bottom padding ── */}
             <div className="h-8" />
           </div>
         </main>
