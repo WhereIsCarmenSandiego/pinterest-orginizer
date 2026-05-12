@@ -22,7 +22,7 @@ export async function POST(request: Request) {
         pin_count: board.pin_counts?.total || 0,
         cover_image_url: board.media?.image_cover_url,
         synced_at: new Date().toISOString(),
-      })
+      } as any)
 
       // Fetch pins for this board
       const pins = await getPinterestPins(accessToken, board.id)
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
           source_url: pin.link,
           saved_at: pin.created_at,
           synced_at: new Date().toISOString(),
-        })
+        } as any)
       }
     }
 
