@@ -1,9 +1,6 @@
-// src/app/layout.tsx
-// Root layout — wraps every page.
-// This is where we load Google Fonts and set global metadata.
-
 import type { Metadata } from "next";
 import "./globals.css";
+import Providers from "@/components/ui/Providers";
 
 export const metadata: Metadata = {
   title: "Pintheca — Your Visual Archive",
@@ -19,7 +16,6 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <head>
-        {/* Google Fonts — Cormorant Garamond (display), Playfair Display (headings), DM Sans (body) */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
           rel="preconnect"
@@ -32,7 +28,7 @@ export default function RootLayout({
         />
       </head>
       <body className="bg-bg-primary text-parchment-100 font-sans antialiased">
-        {children}
+        <Providers>{children}</Providers>
       </body>
     </html>
   );
